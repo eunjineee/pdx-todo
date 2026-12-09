@@ -948,6 +948,18 @@ function groupRange(g, st) {
   }
   return { start, end, manual: !!(g.start || g.end) };
 }
+// 오늘이 기간 안인 그룹의 '오늘에 추가로 보여줄' 할 일: 미완료이면서 날짜가 없거나 오늘 이후인 것
+// (오늘 날짜·지난 날짜 할 일은 원래대로 '오늘'/'밀린 할 일'에 나오므로 제외해 중복 방지)
+function todayGroupExtras() {
+  const tk = todayKey(), out = [];
+  for (const g of data.groups) {
+    const st = groupStats(g.id), r = groupRange(g, st);
+    if (!r || r.start > tk || r.end < tk) continue;
+    const items = data.todos.filter(t => isTodo(t) && !t.done && t.groupId === g.id && (!t.date || t.date > tk));
+    if (items.length) out.push({ g, st, items });
+  }
+  return out;
+}
 function fmtRange(r) { return r.start === r.end ? fmtDateShort(r.start) : `${fmtDateShort(r.start)} – ${fmtDateShort(r.end)}`; }
 function openGroup(gid) {
   flushPendingEdits();
@@ -1137,7 +1149,8 @@ function editBrandName() {
 function renderSidebar() {
   const tk = todayKey();
   const act = data.todos.filter(t => isTodo(t) && !t.done); // 자료 제외
-  $('cntToday').textContent = act.filter(t => t.date !== null && t.date <= tk).length || '';
+  $('cntToday').textContent = (act.filter(t => t.date !== null && t.date <= tk).length
+    + todayGroupExtras().reduce((n, x) => n + x.items.length, 0)) || '';
   const { active: wk } = itemsForView({ type: 'week' });
   $('cntWeek').textContent = wk.length || '';
   const { active: mo } = itemsForView({ type: 'month' });
@@ -1358,14 +1371,17 @@ function renderList() {
       addSec('회의', null, () => addMeeting(dayKey)); // 라벨 옆 ＋ 버튼으로 추가
       addRows(meetings);
     }
+    // 오늘 뷰: 기간 중인 그룹의 할 일을 그룹별로 함께 표시
+    let groupExtras = view.type === 'today' ? todayGroupExtras() : [];
     // 상단 고정 (밀린 항목은 'overdue' 범위, 나머지는 뷰 범위 — 고정은 맨 위로)
     const scope = viewScope();
     let pinned = [];
     if (scope) {
       const isP = t => isPinned(t, pinScopeFor(t));
-      pinned = [...overdue.filter(isP), ...active.filter(isP)];
+      pinned = [...overdue.filter(isP), ...active.filter(isP), ...groupExtras.flatMap(x => x.items.filter(isP))];
       overdue = overdue.filter(t => !isP(t));
       active = active.filter(t => !isP(t));
+      groupExtras = groupExtras.map(x => ({ ...x, items: x.items.filter(t => !isP(t)) })).filter(x => x.items.length);
       if (pinned.length) { addSec(`📌 고정 ${pinned.length}`, 'pinned'); addRows(pinned.sort(byDate)); }
     }
     // 밀린 할 일 — 보이는 것 / 숨긴 것 분리 (숨김은 해제 전까지 유지)
@@ -1399,11 +1415,16 @@ function renderList() {
         addRows(items);
       }
     } else {
-      if (view.type === 'today' && overdue.length > 0 && active.length > 0) addSec('오늘');
-      if (active.length === 0 && overdue.length === 0 && pinned.length === 0) {
+      if (view.type === 'today' && (overdue.length > 0 || groupExtras.length > 0) && active.length > 0) addSec('오늘');
+      if (active.length === 0 && overdue.length === 0 && pinned.length === 0 && groupExtras.length === 0) {
         frag.appendChild(emptyEl(view.type === 'today' ? '오늘 할 일이 없습니다 — 위에 입력해보세요' : '할 일이 없습니다'));
       }
       addRows(active.sort(byDate));
+      for (const { g, st, items } of groupExtras) {
+        addSec(`${g.name} · ${st.done}/${st.total} 완료`, 'group-sec');
+        frag.lastChild.style.setProperty('--gc', g.color);
+        addRows(items.sort(byDate));
+      }
     }
     // 이 뷰의 완료 항목 (접힘)
     if (done.length > 0) {
@@ -1451,7 +1472,9 @@ function renderCalendar() {
   const prefix = `${calY}-${pad(calM + 1)}-`;
   const byDay = {};
   for (const t of data.todos) {
-    if (t.date && t.date.startsWith(prefix)) (byDay[t.date] ||= []).push(t);
+    // 완료한 할 일은 완료한 날 칸에 (완료일 기록이 없으면 원래 날짜)
+    const k = (isTodo(t) && t.done && t.completedAt) ? t.completedAt : t.date;
+    if (k && k.startsWith(prefix)) (byDay[k] ||= []).push(t);
   }
 
   const dowRow = document.createElement('div');
@@ -1740,6 +1763,7 @@ function rowEl(t) {
     const od = !t.done && t.date < tk;
     metas.push(`<span class="meta-date${od ? ' overdue' : ''}">${fmtDateShort(t.date)}</span>`);
   }
+  if (isTodo(t) && t.done && t.completedAt) metas.push(`<span class="meta-done">✓ ${fmtDateShort(t.completedAt)} 완료</span>`);
   if (hasNote) metas.push(`<span class="meta-note">📄</span>`);
 
   row.innerHTML =

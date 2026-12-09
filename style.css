@@ -1300,3 +1300,8 @@ body.resizing { cursor: col-resize; user-select: none; }
   padding: 2px 8px; font-size: 11.5px; color: var(--ink-2); cursor: pointer;
 }
 .gsum-auto:hover { background: var(--bg); }
+
+/* 오늘 뷰: 기간 중인 그룹 섹션 / 완료일 표시 */
+.list-sec.group-sec { color: var(--gc); display: flex; align-items: center; gap: 6px; }
+.list-sec.group-sec::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--gc); }
+.meta-done { color: #2e8b57; font-weight: 600; }
