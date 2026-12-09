@@ -921,24 +921,30 @@ const groupOf = id => data.groups.find(g => g.id === id) || null;
 
 // 그룹 = 할 일 모음집. 소속 할 일의 진행률과 날짜 범위
 function groupStats(gid) {
-  let total = 0, done = 0, min = null, max = null;
+  let total = 0, done = 0, min = null, max = null, firstAdded = null, lastDone = null;
   for (const t of data.todos) {
     if (!isTodo(t) || t.groupId !== gid) continue;
     total++;
-    if (t.done) done++;
+    if (t.done) { done++; if (t.completedAt && (!lastDone || t.completedAt > lastDone)) lastDone = t.completedAt; }
+    const ck = t.created ? keyOf(new Date(t.created)) : null;   // 할 일을 추가한 날(현지 날짜)
+    if (validDateKey(ck) && (!firstAdded || ck < firstAdded)) firstAdded = ck;
     if (t.date) {
       if (!min || t.date < min) min = t.date;
       if (!max || t.date > max) max = t.date;
     }
   }
-  return { total, done, min, max, pct: total ? Math.round(done / total * 100) : 0 };
+  return { total, done, min, max, firstAdded, lastDone, pct: total ? Math.round(done / total * 100) : 0 };
 }
 // 그룹 기간: 직접 지정한 시작/끝 우선.
-//  자동일 때 시작 = 그룹 만든 날 (만든 날 기록이 없는 예전 그룹은 가장 이른 할 일 날짜),
-//              끝 = 가장 늦은 할 일 날짜 (없거나 시작보다 이르면 시작일)
+//  자동일 때 시작 = 그룹 만든 날 (기록 없는 예전 그룹은 가장 이른 할 일 날짜 → 없으면 첫 할 일을 추가한 날),
+//              끝 = 가장 늦은 할 일 날짜와, 미완료가 남았으면 오늘 / 다 끝났으면 마지막 완료일 중 늦은 날
 function groupRange(g, st) {
   st = st || groupStats(g.id);
-  let start = g.start || g.created || st.min, end = g.end || st.max;
+  let start = g.start || g.created || st.min || st.firstAdded;
+  let autoEnd = st.max;
+  const tail = st.total > st.done ? todayKey() : st.lastDone;
+  if (tail && (!autoEnd || tail > autoEnd)) autoEnd = tail;
+  let end = g.end || autoEnd;
   if (!start) start = end;
   if (!end) end = start;
   if (!start) return null;
@@ -1319,7 +1325,7 @@ function renderList() {
         `<input type="date" class="gsum-date${g.end ? '' : ' auto'}" data-gp="end" value="${vE}">` +
         (rg && rg.manual
           ? `<button type="button" class="gsum-auto" data-gp="auto" title="할 일 날짜에 맞춰 자동으로">자동으로</button>`
-          : `<span class="gsum-hint">${rg ? (g.created ? '자동: 그룹 만든 날 ~ 마지막 할 일 날짜' : '자동: 첫 할 일 날짜 ~ 마지막 할 일 날짜') : '날짜 있는 할 일을 추가하면 달력에 표시돼요'}</span>`) +
+          : `<span class="gsum-hint">${rg ? (g.created ? '자동: 그룹 만든 날부터, 남은 할 일이 있으면 오늘까지' : '자동: 첫 할 일부터, 남은 할 일이 있으면 오늘까지') : '날짜 있는 할 일을 추가하면 달력에 표시돼요'}</span>`) +
         `</div>`;
       frag.appendChild(sum);
     }
