@@ -219,12 +219,13 @@ function normalize(raw) {
         id: typeof g.id === 'string' ? g.id : uid(),
         name: g.name.slice(0, 40),
         color: /^#[0-9a-fA-F]{6}$/.test(g.color) ? g.color : GROUP_COLORS[groups.length % GROUP_COLORS.length],
+        created: validDateKey(g.created) ? g.created : undefined, // 그룹 만든 날 (기간 시작 기본값)
         start: validDateKey(g.start) ? g.start : undefined,   // 그룹 기간(직접 지정, 없으면 자동)
         end: validDateKey(g.end) ? g.end : undefined,
       });
     }
   }
-  if (groups.length === 0) groups.push({ id: uid(), name: '일반', color: GROUP_COLORS[0] });
+  if (groups.length === 0) groups.push({ id: uid(), name: '일반', color: GROUP_COLORS[0], created: todayKey() });
   const gids = new Set(groups.map(g => g.id));
 
   const todos = [];
@@ -932,14 +933,19 @@ function groupStats(gid) {
   }
   return { total, done, min, max, pct: total ? Math.round(done / total * 100) : 0 };
 }
-// 그룹 기간: 직접 지정한 시작/끝 우선, 없으면 소속 할 일 날짜(가장 이른~가장 늦은)로 자동
+// 그룹 기간: 직접 지정한 시작/끝 우선.
+//  자동일 때 시작 = 그룹 만든 날 (만든 날 기록이 없는 예전 그룹은 가장 이른 할 일 날짜),
+//              끝 = 가장 늦은 할 일 날짜 (없거나 시작보다 이르면 시작일)
 function groupRange(g, st) {
   st = st || groupStats(g.id);
-  let start = g.start || st.min, end = g.end || st.max;
+  let start = g.start || g.created || st.min, end = g.end || st.max;
   if (!start) start = end;
   if (!end) end = start;
   if (!start) return null;
-  if (end < start) [start, end] = [end, start];
+  if (end < start) {
+    if (g.start && g.end) [start, end] = [end, start]; // 직접 지정한 값이 뒤바뀐 경우
+    else end = start;
+  }
   return { start, end, manual: !!(g.start || g.end) };
 }
 function fmtRange(r) { return r.start === r.end ? fmtDateShort(r.start) : `${fmtDateShort(r.start)} – ${fmtDateShort(r.end)}`; }
@@ -1300,7 +1306,7 @@ function renderList() {
         `<input type="date" class="gsum-date${g.end ? '' : ' auto'}" data-gp="end" value="${vE}">` +
         (rg && rg.manual
           ? `<button type="button" class="gsum-auto" data-gp="auto" title="할 일 날짜에 맞춰 자동으로">자동으로</button>`
-          : `<span class="gsum-hint">${rg ? '할 일 날짜로 자동 설정됨' : '날짜 있는 할 일을 추가하면 달력에 표시돼요'}</span>`) +
+          : `<span class="gsum-hint">${rg ? (g.created ? '자동: 그룹 만든 날 ~ 마지막 할 일 날짜' : '자동: 첫 할 일 날짜 ~ 마지막 할 일 날짜') : '날짜 있는 할 일을 추가하면 달력에 표시돼요'}</span>`) +
         `</div>`;
       frag.appendChild(sum);
     }
@@ -2962,6 +2968,7 @@ function addGroupInline() {
       data.groups.push({
         id: uid(), name,
         color: GROUP_COLORS[data.groups.length % GROUP_COLORS.length],
+        created: todayKey(),   // 기간 시작 기본값
       });
       persist();
       renderSidebar();
