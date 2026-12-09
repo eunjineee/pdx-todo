@@ -1476,6 +1476,11 @@ function renderCalendar() {
     const k = (isTodo(t) && t.done && t.completedAt) ? t.completedAt : t.date;
     if (k && k.startsWith(prefix)) (byDay[k] ||= []).push(t);
   }
+  // 기간 중인 그룹의 날짜 없는 할 일 → 오늘 칸에 (날짜 있는 건 이미 그 날짜 칸에 있음)
+  const tkNow = todayKey();
+  if (tkNow.startsWith(prefix)) {
+    for (const x of todayGroupExtras()) for (const t of x.items) if (!t.date) (byDay[tkNow] ||= []).push(t);
+  }
 
   const dowRow = document.createElement('div');
   dowRow.className = 'cal-dow-row';
@@ -1567,7 +1572,7 @@ function renderCalendar() {
       const timeLbl = (mtg && t.time) ? `<span class="chip-time">${escapeText(t.time)}</span>` : '';
       const tip = escapeText((mtg && t.time ? t.time + ' ' : '') + (t.title || '(제목 없음)'));
       html += `<button class="cal-chip${mtg ? ' meeting' : ''}${t.done ? ' done' : ''}${t.id === selectedId ? ' sel' : ''}" ` +
-        `data-id="${t.id}" title="${tip}">${dot}${timeLbl}<span class="chip-t"></span></button>`;
+        `data-id="${t.id}" draggable="true" title="${tip}${t.done ? ' (끌어서 완료일 변경)' : ' (끌어서 날짜 이동)'}">${dot}${timeLbl}<span class="chip-t"></span></button>`;
     });
     if (ordered.length > MAX) html += `<span class="cal-more">+${ordered.length - MAX}개</span>`;
     html += '</div>';
@@ -1606,6 +1611,25 @@ function renderCalendar() {
   }
 
   host.appendChild(grid);
+}
+
+// 달력에서 칩을 다른 날로 끌어 놓기: 미완료/회의 → 날짜 이동, 완료 → 완료일 변경
+function moveOnCalendar(id, dk) {
+  const t = data.todos.find(x => x.id === id);
+  if (!t || !validDateKey(dk) || isVacation(t)) return;
+  flushPendingEdits();
+  if (isTodo(t) && t.done) {
+    if (t.completedAt === dk) return;
+    t.completedAt = dk;
+    toast(`완료일을 ${fmtDateShort(dk)}로 바꿨어요`);
+  } else {
+    if (t.date === dk) return;
+    t.date = dk;
+    toast(`${fmtDateShort(dk)}로 옮겼어요`);
+  }
+  t.updated = new Date().toISOString();
+  persist();
+  renderAll();
 }
 
 function moveCalMonth(delta) {
@@ -3177,6 +3201,40 @@ function bindEvents() {
     $('groupList').querySelectorAll('.dragging').forEach(el => el.classList.remove('dragging'));
     clearDropMarks();
   };
+  // 달력 칩 끌어서 옮기기
+  let calDragId = null;
+  const clearCalDrop = () => document.querySelectorAll('.cal-cell.drop-target').forEach(c => c.classList.remove('drop-target'));
+  $('todoList').addEventListener('dragstart', e => {
+    const chip = view.type === 'calendar' && e.target.closest && e.target.closest('.cal-chip[data-id]');
+    if (!chip) return;
+    calDragId = chip.dataset.id;
+    calSel = null; // 휴가 드래그 선택과 겹치지 않게
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', calDragId);
+    chip.classList.add('dragging');
+  });
+  $('todoList').addEventListener('dragover', e => {
+    if (!calDragId) return;
+    const cell = e.target.closest('.cal-cell[data-day]');
+    if (!cell) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (!cell.classList.contains('drop-target')) { clearCalDrop(); cell.classList.add('drop-target'); }
+  });
+  $('todoList').addEventListener('drop', e => {
+    if (!calDragId) return;
+    const cell = e.target.closest('.cal-cell[data-day]');
+    const id = calDragId;
+    calDragId = null; clearCalDrop();
+    if (!cell) return;
+    e.preventDefault();
+    moveOnCalendar(id, cell.dataset.day);
+  });
+  $('todoList').addEventListener('dragend', () => {
+    calDragId = null; clearCalDrop();
+    document.querySelectorAll('.cal-chip.dragging').forEach(c => c.classList.remove('dragging'));
+  });
+
   $('groupList').addEventListener('dragstart', e => {
     const item = e.target.closest('.nav-item[data-group]');
     if (!item) return;

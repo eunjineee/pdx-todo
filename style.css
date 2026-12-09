@@ -1305,3 +1305,8 @@ body.resizing { cursor: col-resize; user-select: none; }
 .list-sec.group-sec { color: var(--gc); display: flex; align-items: center; gap: 6px; }
 .list-sec.group-sec::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--gc); }
 .meta-done { color: #2e8b57; font-weight: 600; }
+
+/* 달력 칩 끌어 옮기기 */
+.cal-chip[draggable="true"] { cursor: grab; }
+.cal-chip.dragging { opacity: 0.4; }
+.cal-cell.drop-target { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
