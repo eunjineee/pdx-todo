@@ -340,7 +340,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 .nav-item .g-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-item .g-edit,
 .nav-item .g-del {
-  margin-left: 3px;
+  margin-left: 1px;
   border: 0; background: none;
   color: var(--ink-3);
   font-size: 12px;
@@ -349,8 +349,14 @@ body.resizing { cursor: col-resize; user-select: none; }
   visibility: hidden;
   flex: none;
 }
+.nav-item .g-sub {
+  margin-left: 3px; border: 0; background: none; color: var(--ink-3);
+  font-size: 12px; padding: 0 3px; border-radius: 4px; visibility: hidden; flex: none;
+}
+.nav-item:hover .g-sub,
 .nav-item:hover .g-edit,
 .nav-item:hover .g-del { visibility: visible; }
+.nav-item .g-sub:hover { color: var(--accent); }
 .nav-item .g-edit:hover { color: var(--accent); }
 .nav-item .g-del:hover { color: var(--danger); }
 
@@ -1310,3 +1316,75 @@ body.resizing { cursor: col-resize; user-select: none; }
 .cal-chip[draggable="true"] { cursor: grab; }
 .cal-chip.dragging { opacity: 0.4; }
 .cal-cell.drop-target { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+
+/* ===== 인덱스(계층) ===== */
+#groupList .nav-item.sub { font-size: 13px; }
+#groupList .nav-item.sub .group-dot { width: 7px; height: 7px; opacity: 0.8; }
+.group-input.sub { margin-left: 24px; width: calc(100% - 24px); }
+
+/* 진행 현황 / 하위 인덱스 행 */
+.prog-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.4fr) minmax(80px, 1fr) 64px 52px minmax(0, 1.1fr);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 0; border-bottom: 1px solid var(--line);
+  background: none;
+  padding: 10px 12px;
+  text-align: left; font-size: 13.5px; color: var(--ink);
+  cursor: pointer;
+}
+.prog-row:hover { background: var(--accent-soft); }
+.prog-row.sub { font-size: 13px; }
+.prog-row:not(.sub) { font-weight: 700; }
+.prog-row.complete .prog-name { color: var(--ink-3); }
+.prog-head { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.prog-branch { color: var(--ink-3); font-weight: 400; }
+.prog-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog-urgent { font-size: 11.5px; color: var(--danger); font-weight: 700; white-space: nowrap; }
+.prog-bar { height: 8px; border-radius: 99px; background: var(--bg); overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+.prog-bar span { display: block; height: 100%; border-radius: 99px; }
+.prog-num { font-size: 12px; color: var(--ink-2); font-weight: 600; text-align: right; white-space: nowrap; }
+.prog-pct { font-size: 12px; color: var(--ink-2); font-weight: 700; white-space: nowrap; }
+.prog-row.complete .prog-pct { color: #2e8b57; }
+.prog-period { font-size: 11.5px; color: var(--ink-3); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog-loose { font-size: 12px; color: var(--ink-3); padding: 12px; }
+.add-note-row.add-sub { margin-top: 4px; margin-bottom: 6px; }
+
+/* ===== 🚨 급한 일 ===== */
+.todo-row.urgent { box-shadow: inset 3px 0 0 var(--danger); background: rgba(214, 69, 69, 0.05); }
+.todo-row.urgent .todo-title::before { content: "🚨 "; }
+.todo-row.urgent .todo-title { font-weight: 700; }
+.row-urgent {
+  border: 0; background: none; font-size: 13px; padding: 2px 5px; border-radius: 6px;
+  visibility: hidden; flex-shrink: 0; filter: grayscale(1) opacity(0.45);
+}
+.todo-row:hover .row-urgent { visibility: visible; }
+.row-urgent.on { visibility: visible; filter: none; }
+.row-urgent:hover { background: rgba(214, 69, 69, 0.1); filter: none; }
+.list-sec.urgent { color: var(--danger); }
+.ed-urgent { filter: grayscale(1) opacity(0.6); }
+.ed-urgent.on { filter: none; color: var(--danger); font-weight: 700; background: rgba(214, 69, 69, 0.1); }
+.chip-urg { flex-shrink: 0; font-size: 10px; }
+.ctx-menu button[hidden] { display: none; }
+
+/* ===== 달력: 일정 추가 / 작업 기록 색 ===== */
+.cal-adds { display: flex; gap: 1px; }
+.cal-add[data-addev] { font-size: 11px; }
+.cal-cell { position: relative; }
+.cal-worklog {
+  position: absolute; left: 4px; right: 4px; bottom: 3px;
+  height: 5px; border-radius: 99px; overflow: hidden;
+  display: flex; gap: 1px;
+}
+.cal-worklog span { display: block; height: 100%; }
+
+/* 사이드바 인덱스 버튼은 마우스를 올렸을 때만 자리 차지 (이름이 덜 잘리게) */
+#groupList .nav-item .g-sub,
+#groupList .nav-item .g-edit,
+#groupList .nav-item .g-del { display: none; }
+#groupList .nav-item:hover .g-sub,
+#groupList .nav-item:hover .g-edit,
+#groupList .nav-item:hover .g-del { display: inline-block; }
+.prog-row { grid-template-columns: minmax(180px, 2fr) minmax(80px, 1fr) 64px 52px minmax(0, 1.1fr); }

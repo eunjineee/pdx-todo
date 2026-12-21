@@ -38,6 +38,7 @@
 
 <!-- 우클릭 컨텍스트 메뉴 -->
 <div id="ctxMenu" class="ctx-menu" hidden>
+  <button data-act="urgent" type="button">🚨 급한 일로 표시</button>
   <button data-act="copyLink" type="button">🔗 링크 복사</button>
   <button data-act="delete" type="button" class="danger">삭제</button>
 </div>
@@ -63,6 +64,8 @@
   <nav class="sidebar" aria-label="보기 선택">
     <!-- 1) 달력 -->
     <button class="nav-item" data-view="calendar"><span class="nav-ico">▦</span>달력</button>
+    <!-- 진행 현황 (인덱스별 진행률) -->
+    <button class="nav-item" data-view="progress"><span class="nav-ico">📊</span>진행 현황</button>
 
     <!-- 자료 (정보용 참고 메모) -->
     <button class="nav-item" data-view="notes"><span class="nav-ico">📎</span>자료<b class="cnt" id="cntNotes"></b></button>
@@ -94,11 +97,11 @@
     <!-- 4) 그룹 -->
     <div class="nav-section group" data-section="group">
       <button class="side-sep sep-toggle" type="button" aria-expanded="true">
-        <span class="sep-caret" aria-hidden="true">▸</span><span class="sep-label">그룹</span>
+        <span class="sep-caret" aria-hidden="true">▸</span><span class="sep-label">인덱스</span>
       </button>
       <div class="sec-body">
         <div id="groupList"></div>
-        <button id="btnAddGroup" class="nav-item add-group" type="button">＋ 새 그룹</button>
+        <button id="btnAddGroup" class="nav-item add-group" type="button">＋ 새 인덱스</button>
       </div>
     </div>
   </nav>
@@ -141,9 +144,10 @@
         <input id="edTitle" class="ed-title" type="text" placeholder="제목" maxlength="300">
       </div>
       <div class="ed-meta2">
-        <select id="edGroup" aria-label="그룹"></select>
+        <select id="edGroup" aria-label="인덱스"></select>
         <input id="edDate" type="date" aria-label="예정일">
-        <input id="edTime" type="time" aria-label="회의 시간">
+        <input id="edTime" type="time" aria-label="일정 시간">
+        <button id="edUrgent" class="ed-act ed-urgent" type="button" title="급한 일 표시/해제">🚨 급함</button>
         <span class="ed-gap"></span>
         <button id="edCopyLink" class="ed-act" type="button" title="이 할 일의 링크를 복사 (다른 메모에 붙여넣기)">🔗 링크 복사</button>
         <button id="edDelete" class="ed-del" type="button">삭제</button>
